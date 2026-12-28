@@ -1,0 +1,40 @@
+name: Warder – verify existing complete frame drafts only
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-frame-generation/aggregate.json
+permissions:
+  contents: read
+concurrency:
+  group: warder-frame-draft-generation
+  cancel-in-progress: false
+jobs:
+  aggregate:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    permissions:
+      contents: write # GitHub draft visibility requires repository push access; entry point performs GET only.
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            /tools/frame-data/
+            /.warder-frame-generation/approve.json
+            /.warder-frame-generation/aggregate.json
+            /catalogue/v3.json
+            /catalogue/v3.json.sig
+          sparse-checkout-cone-mode: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/frame-venv"
+          "$RUNNER_TEMP/frame-venv/bin/python" -m pip install --only-binary=:all: --disable-pip-version-check -r tools/frame-data/requirements.txt
+      - name: Read and verify exact existing 18 drafts, no rendering or writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/aggregate_only.py
