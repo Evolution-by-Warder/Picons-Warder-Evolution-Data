@@ -1,0 +1,98 @@
+name: Warder – complete optional precomputed frame data
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-frame-generation/approve.json
+permissions:
+  contents: read
+concurrency:
+  group: warder-frame-draft-generation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            /tools/frame-data/
+            /.warder-frame-generation/approve.json
+            /catalogue/v3.json
+            /catalogue/v3.json.sig
+          sparse-checkout-cone-mode: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/frame-venv"
+          "$RUNNER_TEMP/frame-venv/bin/python" -m pip install --only-binary=:all: --disable-pip-version-check -r tools/frame-data/requirements.txt
+      - name: Verify signed sanitized input and prepare exact drafts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py prepare --marker .warder-frame-generation/approve.json
+
+  family:
+    needs: prepare
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        family: [black, white, mirror_glass]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            /tools/frame-data/
+            /.warder-frame-generation/approve.json
+            /catalogue/v3.json
+            /catalogue/v3.json.sig
+          sparse-checkout-cone-mode: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/frame-venv"
+          "$RUNNER_TEMP/frame-venv/bin/python" -m pip install --only-binary=:all: --disable-pip-version-check -r tools/frame-data/requirements.txt
+      - name: Render selected family, upload/readback each scoped color draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRAME_FAMILY: ${{ matrix.family }}
+        run: "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py family --marker .warder-frame-generation/approve.json --family "$FRAME_FAMILY"
+
+  aggregate:
+    needs: family
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.ref == 'refs/heads/main' && github.ref_protected && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout: |
+            /tools/frame-data/
+            /.warder-frame-generation/approve.json
+            /catalogue/v3.json
+            /catalogue/v3.json.sig
+          sparse-checkout-cone-mode: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/frame-venv"
+          "$RUNNER_TEMP/frame-venv/bin/python" -m pip install --only-binary=:all: --disable-pip-version-check -r tools/frame-data/requirements.txt
+      - name: Verify all exact draft receipts (never activate)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py aggregate --marker .warder-frame-generation/approve.json

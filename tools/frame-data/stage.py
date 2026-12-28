@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Public-repository draft-only orchestration. Uses repository GITHUB_TOKEN via gh."""
+import argparse,hashlib,json,os,re,subprocess,tempfile,shutil,time
+from pathlib import Path
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+import produce,transport
+REPO='Evolution-by-Warder/Picons-Warder-Evolution-Data'
+REPO_ID='1488233238'
+OWNER_ID='44697180'
+ROOT='repos/'+REPO
+# Existing pinned data authority; public key only (not a credential).
+PUBLIC_KEY=bytes.fromhex('6d122b2dc72c25e266804afca50274d43ca6f15d7dfe51c95f7cfe0aeb090bc7')
+KEY_SHA='6074b05dee289e949d9716f3562938d818e693d53959fddeba20dd33034a0b63'
+assert hashlib.sha256(PUBLIC_KEY).hexdigest()==KEY_SHA
+HEX=re.compile(r'[a-f0-9]{64}\Z')
+TAG=re.compile(r'piconframes-(?:input|black|white|mirror_glass)(?:-[a-z]+)?-[a-f0-9]{16}\Z')
+MAX_RELEASE_ASSETS=198
+
+def check(ok,msg):
+ if not ok:raise ValueError(msg)
+def verify(raw,sig):
+ try:Ed25519PublicKey.from_public_bytes(PUBLIC_KEY).verify(sig,raw);return True
+ except Exception:return False
+
+def gh(args,output=None):
+ # Never print token or raw API stderr; gh authenticates using GITHUB_TOKEN
+ # supplied only as environment. No arbitrary shell evaluation.
+ try:
+  if output is None:
+   return subprocess.check_output(['gh',*args],stderr=subprocess.DEVNULL)
+  with open(output,'wb') as out:
+   subprocess.run(['gh',*args],stdout=out,stderr=subprocess.DEVNULL,check=True)
+ except subprocess.CalledProcessError:
+  raise RuntimeError('GitHub API/asset operation failed (no credential output)')
+
+def api(path,method=None,fields=None):
+ check(path.startswith(ROOT+'/'),'API repository scope')
+ args=['api',path]
+ if method:args+=['--method',method]
+ for k,v in (fields or {}).items():
+  args += ['-F',k+'='+str(v).lower()] if isinstance(v,bool) else ['-f',k+'='+str(v)]
+ return json.loads(gh(args))
+def exact_release(rid):
+ check(type(rid) is int and rid>0,'release identity')
+ return api(f'{ROOT}/releases/{rid}')
+def assets(rid):
+ out={}
+ for page in range(1,4):
+  rows=api(f'{ROOT}/releases/{rid}/assets?per_page=100&page={page}')
+  check(isinstance(rows,list),'asset list')
+  for a in rows:
+   n=a['name'];check(n not in out,'duplicate asset name');out[n]=a
+  if len(rows)<100:break
+ check(len(out)<=MAX_RELEASE_ASSETS,'asset inventory bound')
+ return out
+def read_asset(asset,path,max_bytes,sha=None):
+ check(0<asset['size']<=max_bytes,'asset size')
+ if sha:check(asset.get('digest')=='sha256:'+sha,'server asset digest')
+ gh(['api',f'{ROOT}/releases/assets/{asset["id"]}','-H','Accept: application/octet-stream'],path)
+ check(path.stat().st_size==asset['size'],'replayed asset size')
+ if sha:
+  with path.open('rb') as src:check(hashlib.file_digest(src,'sha256').hexdigest()==sha,'replayed asset digest')
+ return path
+
+def guard(marker):
+ check(os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REPOSITORY_ID')==REPO_ID,'repository identity')
+ check(os.environ.get('GITHUB_REF')=='refs/heads/main' and os.environ.get('GITHUB_ACTOR_ID')==OWNER_ID,'owner/ref identity')
+ check(os.environ.get('GITHUB_REF_PROTECTED')=='true','protected main required')
+ e=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+ check(os.environ.get('GITHUB_EVENT_NAME')=='push' and e['repository']['id']==int(REPO_ID) and e['repository']['private'] is False and e['sender']['id']==int(OWNER_ID) and e['after']==os.environ['GITHUB_SHA'] and not e['forced'] and not e['deleted'],'owner marker event identity')
+ changed=subprocess.check_output(['git','diff','--name-status',e['before'],e['after']],text=True).strip()
+ check(changed in ('A\t.warder-frame-generation/approve.json','M\t.warder-frame-generation/approve.json'),'owner marker must be only changed path')
+ check(set(marker)=={'format','input_release_id','input_tag','input_manifest_sha256','catalogue_sha256','approval_receipt_sha256'},'marker schema')
+ check(marker['format']=='warder-frame-generation-owner-marker-v1','marker format')
+ for k in ('input_manifest_sha256','catalogue_sha256','approval_receipt_sha256'):check(HEX.fullmatch(marker[k]),'marker digest')
+ check(marker['input_tag']=='piconframes-input-'+marker['input_manifest_sha256'][:16],'input tag identity')
+ # Input catalogue must be the same active signed V3 at this checkout.
+ data=Path('catalogue/v3.json').read_bytes();sig=Path('catalogue/v3.json.sig').read_bytes()
+ check(produce.sha(data)==marker['catalogue_sha256'] and verify(data,sig),'active base catalogue unchanged')
+def input_manifest(marker,tmp):
+ rel=exact_release(marker['input_release_id'])
+ check(rel.get('draft') is True and rel['tag_name']==marker['input_tag'],'input must remain exact draft')
+ inv=assets(rel['id'])
+ path=read_asset(inv['manifest.json'],tmp/'manifest.json',produce.MAX_MANIFEST,marker['input_manifest_sha256'])
+ sig=read_asset(inv['manifest.sig'],tmp/'manifest.sig',64)
+ raw=path.read_bytes();s=sig.read_bytes();check(len(s)==64 and verify(raw,s),'input data authority signature')
+ doc=json.loads(raw,object_pairs_hook=produce.pairs)
+ check(doc['state']=='APPROVED_COMPLETE' and doc['format']=='warder-approved-frame-input-v1' and doc['held_count']==0,'input incomplete')
+ check(doc['catalogue_sha256']==marker['catalogue_sha256'] and doc['approval_receipt_sha256']==marker['approval_receipt_sha256'],'input owner binding')
+ check(len(doc['selectors'])==57 and set(doc['frames'])=={'glass_'+f+'_'+c for f in produce.FAMS for c in produce.COLORS},'input scope')
+ for s,g in doc['selectors'].items():check(set(g)==set(produce.FAMS),'selector family coverage')
+ return raw,s,doc,inv
+
+def output_tag(marker,f,c):return f'piconframes-{f}-{c}-{marker["input_manifest_sha256"][:16]}'
+def release_body(marker,style):return 'WARDER FRAME CANDIDATE\n'+marker['input_manifest_sha256']+'\n'+marker['catalogue_sha256']+'\n'+style+'\nDRAFT UNTIL PRIVATE SIGNER ACTIVATION'
+def find_output(tag):
+ # Authenticated list releases sees draft; do not infer absent from tag 404.
+ for page in range(1,21):
+  rows=api(f'{ROOT}/releases?per_page=100&page={page}')
+  matches=[x for x in rows if x['tag_name']==tag]
+  if matches:
+   check(len(matches)==1,'ambiguous release');return matches[0]
+  if len(rows)<100:return None
+ raise ValueError('release inventory pagination bound')
+def prepare(marker):
+ with tempfile.TemporaryDirectory() as t0:
+  raw,s,doc,inv=input_manifest(marker,Path(t0))
+  for f in produce.FAMS:
+   for c in produce.COLORS:
+    tag=output_tag(marker,f,c);style='glass_'+f+'_'+c;body=release_body(marker,style)
+    prior=find_output(tag)
+    if prior is None:
+     prior=api(f'{ROOT}/releases','POST',{'tag_name':tag,'name':style,'body':body,'draft':True,'prerelease':True,'target_commitish':os.environ['GITHUB_SHA']})
+    check(prior.get('draft') is True and prior['tag_name']==tag and prior['body']==body,'output candidate collision/not draft')
+ print('PREPARED 18 exact output drafts; no pointers changed')
+def fetch_obj(inv,objects,rec,limit):
+ h=rec['sha256'];check(HEX.fullmatch(h),'object digest identity')
+ path=objects/h
+ if path.exists():produce.obj(path,rec,limit);return path
+ asset=inv.get(h);check(asset is not None and asset['size']==rec['bytes'],'object missing or wrong size')
+ return read_asset(asset,path,limit,h)
+
+def upload_verified(rel,paths):
+ # Never upload to a published release. Recheck draft + marker identity
+ # before mutation; no --clobber or delete. Existing exact asset reused.
+ rid=rel['id'];current=exact_release(rid)
+ check(current.get('draft') is True and current['tag_name']==rel['tag_name'] and current['body']==rel['body'],'draft changed')
+ inv=assets(rid)
+ check(len(set(inv)|{p.name for p in paths})<=MAX_RELEASE_ASSETS,'draft asset hard cap')
+ pending=[]
+ for p in paths:
+  with p.open('rb') as f:h=hashlib.file_digest(f,'sha256').hexdigest()
+  if p.name in inv:
+   a=inv[p.name];check(a['digest']=='sha256:'+h and a['size']==p.stat().st_size,'existing asset differs')
+   continue
+  pending.append((p,h))
+ # Bounded batches minimize repeated release inventory API requests. Each
+ # batch is verified by exact server metadata. On interrupted upload the
+ # next run accepts only exact existing bytes; no clobber or deletion.
+ for i in range(0,len(pending),10):
+  batch=pending[i:i+10]
+  current=exact_release(rid)
+  check(current.get('draft') is True and current['tag_name']==rel['tag_name'] and current['body']==rel['body'],'draft changed')
+  started=time.monotonic()
+  gh(['release','upload',rel['tag_name'],*[str(p) for p,h in batch],'--repo',REPO])
+  rows=assets(rid)
+  for p,h in batch:
+   a=rows.get(p.name);check(a and a['digest']=='sha256:'+h and a['size']==p.stat().st_size,'uploaded asset digest differs')
+  inv=rows
+  # Two family jobs at most; sustain <=40 creations/min aggregate, leave
+  # margin under published secondary limit. No repeated idle polling.
+  if i+len(batch)<len(pending):time.sleep(max(0,30-(time.monotonic()-started)))
+
+ return inv
+def receipt_inventory(rel,receipt,doc,style):
+ check(receipt['style']==style and receipt['state']=='UNSIGNED_OUTPUT_AWAITING_OWNER_SIGNER','receipt type')
+ check(receipt['catalogue_sha256']==doc['catalogue_sha256'],'receipt base')
+ inv=assets(rel['id']);counts={}
+ for p in receipt['packages']:
+  check(p['style']==style and p['resolution']=='220x132','package scope')
+  counts[p['selector_id']]=counts.get(p['selector_id'],0)+p['png_count']
+  for n,size,h in ((p['sha256']+'.zip',p['bytes'],p['sha256']),(p['index']['sha256']+'.json',p['index']['bytes'],p['index']['sha256'])):
+   a=inv.get(n);check(a and a['size']==size and a['digest']=='sha256:'+h,'receipt asset missing/differs')
+ family=style.removeprefix('glass_').rsplit('_',1)[0]
+ check(counts=={s:g[family]['png_count'] for s,g in doc['selectors'].items()},'receipt complete reference count')
+ return inv
+
+def run_family(marker,family):
+ check(family in produce.FAMS,'family')
+ with tempfile.TemporaryDirectory(prefix='frame-input-') as t0:
+  root=Path(t0);objects=root/'objects';objects.mkdir();raw,s,doc,inv=input_manifest(marker,root)
+  bundles=set();layer_hashes=set();trans=None
+  if 'delta_transport' in doc:
+   tr=doc['delta_transport'];tpath=fetch_obj(inv,objects,tr,transport.MAX_TRANSPORT)
+   base=json.loads(Path('catalogue/v3.json').read_bytes(),object_pairs_hook=produce.pairs)
+   trans=transport.Transport(tpath,tr,base,objects,root/'source-cache',family)
+   check(trans.records['base_catalogue_sha256']==marker['catalogue_sha256'],'delta base catalogue')
+  for selector,group in doc['selectors'].items():
+   rec=group[family]
+   if trans:trans.exact_object(rec,produce.MAX_INDEX);path=objects/rec['sha256']
+   else:path=fetch_obj(inv,objects,rec,produce.MAX_INDEX)
+   ix=json.loads(path.read_bytes(),object_pairs_hook=produce.pairs)
+   check(len(ix)==rec['png_count'],'exact source index count')
+   if not trans:bundles.update(x['bundle_sha256'] for x in ix.values())
+   layer_hashes.update(x['sha256'] for x in ix.values())
+  if trans:trans.preload(layer_hashes)
+  else:
+   for h in sorted(bundles):fetch_obj(inv,objects,doc['bundles'][h],produce.MAX_BUNDLE)
+  for color in produce.COLORS:
+   tag=output_tag(marker,family,color);style='glass_'+family+'_'+color
+   rel=find_output(tag);check(rel and rel['draft'] and rel['body']==release_body(marker,style),'exact output draft required')
+   inv2=assets(rel['id']);receipt_name=style+'-receipt.json'
+   if receipt_name in inv2:
+    path=read_asset(inv2[receipt_name],root/receipt_name,4*1024*1024)
+    receipt=json.loads(path.read_bytes());check(receipt['source_manifest_sha256']==marker['input_manifest_sha256'],'receipt source')
+    receipt_inventory(rel,receipt,doc,style);print(style,'already complete exact draft receipt verified');continue
+   if trans:trans.exact_object(doc['frames'][style],produce.MAX_INPUT)
+   else:fetch_obj(inv,objects,doc['frames'][style],produce.MAX_INPUT)
+   with tempfile.TemporaryDirectory(prefix='frame-output-') as out0:
+    out=Path(out0)
+    if trans:
+     frame=produce.image(produce.obj(objects/doc['frames'][style]['sha256'],doc['frames'][style],produce.MAX_INPUT))
+     def from_delta(h):
+      return produce.render(frame,produce.image(trans.layer(h)),family)
+    else:from_delta=None
+    receipt=produce.run(raw,verify,s,objects,out,family,color,reuse_layer=from_delta)
+    check(2*len(receipt['packages'])+1<=MAX_RELEASE_ASSETS,'scope would exceed protected 198 asset cap')
+    paths=sorted(x for x in out.iterdir() if x.name!=receipt_name)
+    upload_verified(rel,paths)
+    receipt_inventory(rel,receipt,doc,style)
+    # Receipt is last object; resume gate denotes fully uploaded verified assets.
+    upload_verified(rel,[out/receipt_name])
+   print(style,'complete exact draft',sum(x['png_count'] for x in receipt['packages']))
+  if trans:trans.close()
+
+def aggregate(marker):
+ with tempfile.TemporaryDirectory() as t0:
+  tmp=Path(t0);raw,s,doc,inv=input_manifest(marker,tmp);result=[]
+  for f in produce.FAMS:
+   for c in produce.COLORS:
+    tag=output_tag(marker,f,c);style='glass_'+f+'_'+c;rel=find_output(tag)
+    check(rel and rel.get('draft') is True and rel['body']==release_body(marker,style),'output must remain draft')
+    a=assets(rel['id'])[style+'-receipt.json'];p=read_asset(a,tmp/(style+'-receipt.json'),4*1024*1024)
+    rec=json.loads(p.read_bytes());check(rec['source_manifest_sha256']==marker['input_manifest_sha256'],'receipt source')
+    receipt_inventory(rel,rec,doc,style)
+    result.append((style,rel['id'],produce.sha(p.read_bytes())))
+  check(len(result)==18,'full combination coverage')
+ print('COMPLETE: 18 draft releases, all exact refs/assets; private signer may independently verify. No active pointer written.')
+
+def main():
+ p=argparse.ArgumentParser();p.add_argument('action',choices=('prepare','family','aggregate'));p.add_argument('--marker',type=Path,required=True);p.add_argument('--family',choices=produce.FAMS);a=p.parse_args()
+ marker=json.loads(a.marker.read_bytes(),object_pairs_hook=produce.pairs);guard(marker)
+ if a.action=='prepare':prepare(marker)
+ elif a.action=='family':run_family(marker,a.family)
+ else:aggregate(marker)
+if __name__=='__main__':main()
