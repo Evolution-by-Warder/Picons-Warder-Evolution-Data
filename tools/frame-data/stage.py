@@ -99,13 +99,13 @@ def input_manifest(marker,tmp):
  inv=assets(rel['id'])
  path=read_asset(inv['manifest.json'],tmp/'manifest.json',produce.MAX_MANIFEST,marker['input_manifest_sha256'])
  sig=read_asset(inv['manifest.sig'],tmp/'manifest.sig',64)
- raw=path.read_bytes();s=sig.read_bytes();check(len(s)==64 and verify(raw,s),'input data authority signature')
+ raw=path.read_bytes();signature_bytes=sig.read_bytes();check(len(signature_bytes)==64 and verify(raw,signature_bytes),'input data authority signature')
  doc=json.loads(raw,object_pairs_hook=produce.pairs)
  check(doc['state']=='APPROVED_COMPLETE' and doc['format']=='warder-approved-frame-input-v1' and doc['held_count']==0,'input incomplete')
  check(doc['catalogue_sha256']==marker['catalogue_sha256'] and doc['approval_receipt_sha256']==marker['approval_receipt_sha256'],'input owner binding')
  check(len(doc['selectors'])==57 and set(doc['frames'])=={'glass_'+f+'_'+c for f in produce.FAMS for c in produce.COLORS},'input scope')
- for s,g in doc['selectors'].items():check(set(g)==set(produce.FAMS),'selector family coverage')
- return raw,s,doc,inv
+ for selector,g in doc['selectors'].items():check(set(g)==set(produce.FAMS),'selector family coverage')
+ return raw,signature_bytes,doc,inv
 
 def output_tag(marker,f,c):return f'piconframes-{f}-{c}-{marker["input_manifest_sha256"][:16]}'
 def release_body(marker,style):return 'WARDER FRAME CANDIDATE\n'+marker['input_manifest_sha256']+'\n'+marker['catalogue_sha256']+'\n'+style+'\nDRAFT UNTIL PRIVATE SIGNER ACTIVATION'
@@ -121,6 +121,8 @@ def find_output(tag):
 def prepare(marker):
  with tempfile.TemporaryDirectory() as t0:
   raw,s,doc,inv=input_manifest(marker,Path(t0))
+  check(isinstance(s,bytes) and len(s)==64 and verify(raw,s),'verified input signature returned intact')
+  print('SIGNED INPUT VERIFIED',produce.sha(raw),produce.sha(s),flush=True)
   for f in produce.FAMS:
    for c in produce.COLORS:
     tag=output_tag(marker,f,c);style='glass_'+f+'_'+c;body=release_body(marker,style)
