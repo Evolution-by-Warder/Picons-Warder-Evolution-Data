@@ -16,6 +16,14 @@ def centered(source,maxsize,center):
  layer=Image.new('RGBA',SIZE);layer.alpha_composite(crop,(x,y));actual=layer.getchannel('A').getbbox()
  if abs((actual[0]+actual[2])/2-center[0])>.5 or abs((actual[1]+actual[3])/2-center[1])>.5:raise ValueError('center tolerance')
  return layer,actual
+def prefit_204(source):
+ # Generic earlier proportional prefit geometry, no brand/classification.
+ crop=source.convert('RGBA').crop(source.getchannel('A').getbbox())
+ scale=min(1.,204/crop.width,116/crop.height)
+ size=(max(1,round(crop.width*scale)),max(1,round(crop.height*scale)))
+ if size!=crop.size:crop=crop.resize(size,Image.Resampling.LANCZOS)
+ out=Image.new('RGBA',SIZE);out.alpha_composite(crop,((220-crop.width)//2,(132-crop.height)//2))
+ return out
 def base_layer(source,family):
  if family in ('black','white'):return centered(source,(192,104),(110.,66.))[0]
  if family!='mirror_glass':raise ValueError('family')
@@ -41,6 +49,11 @@ def materialize(source_raw,record,patch=None):
  if sha(source_raw)!=record['source_sha256']:raise ValueError('source digest')
  with Image.open(io.BytesIO(source_raw)) as src:
   if src.format!='PNG' or src.size!=SIZE or getattr(src,'is_animated',False):raise ValueError('source format')
+  geometry=record.get('geometry','CENTER')
+  if geometry=='PREFIT_204':
+   if record['family'] not in ('black','white'):raise ValueError('prefit geometry scope')
+   src=prefit_204(src.convert('RGBA'))
+  elif geometry!='CENTER':raise ValueError('geometry')
   layer=base_layer(src,record['family'])
  if record['mode']=='RGB_DELTA':
   if patch is None or sha(patch)!=record['patch_sha256']:raise ValueError('patch digest')
