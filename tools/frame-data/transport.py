@@ -14,7 +14,7 @@ MAX_ENTRIES=75000
 def check(ok,msg):
  if not ok:raise ValueError(msg)
 def source_url(tag,h):
- check(re.fullmatch(r'picons-data-[a-f0-9]{16,64}',tag) and HEX.fullmatch(h),'source asset identity')
+ check(re.fullmatch(r'picons-data-[a-f0-9]{12,64}',tag) and HEX.fullmatch(h),'source asset identity')
  return f'https://github.com/{REPO}/releases/download/{tag}/{h}.zip'
 def fetch_exact(url,path,size,h):
  # The only origin is the pinned signed public data repository. Normal GitHub
