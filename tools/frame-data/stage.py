@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Public-repository draft-only orchestration. Uses repository GITHUB_TOKEN via gh."""
-import argparse,hashlib,json,os,re,subprocess,tempfile,shutil,time
+import argparse,hashlib,json,os,re,subprocess,tempfile,shutil,time,zipfile
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 import produce,transport
@@ -15,6 +15,19 @@ assert hashlib.sha256(PUBLIC_KEY).hexdigest()==KEY_SHA
 HEX=re.compile(r'[a-f0-9]{64}\Z')
 TAG=re.compile(r'piconframes-(?:input|black|white|mirror_glass)(?:-[a-z]+)?-[a-f0-9]{16}\Z')
 MAX_RELEASE_ASSETS=198
+MAX_INDEX_BUNDLE=8*1024*1024
+CREATION_INTERVAL=7.6
+next_creation_at=0.0
+
+def reserve_creations(count):
+ global next_creation_at
+ now=time.monotonic()
+ if next_creation_at>now:time.sleep(next_creation_at-now)
+ next_creation_at=time.monotonic()+CREATION_INTERVAL*count
+
+def finish_pacing():
+ delay=next_creation_at-time.monotonic()
+ if delay>0:time.sleep(delay)
 
 def check(ok,msg):
  if not ok:raise ValueError(msg)
@@ -27,11 +40,14 @@ def gh(args,output=None):
  # supplied only as environment. No arbitrary shell evaluation.
  try:
   if output is None:
-   return subprocess.check_output(['gh',*args],stderr=subprocess.DEVNULL)
+   return subprocess.check_output(['gh',*args],stderr=subprocess.PIPE)
   with open(output,'wb') as out:
-   subprocess.run(['gh',*args],stdout=out,stderr=subprocess.DEVNULL,check=True)
- except subprocess.CalledProcessError:
-  raise RuntimeError('GitHub API/asset operation failed (no credential output)')
+   subprocess.run(['gh',*args],stdout=out,stderr=subprocess.PIPE,check=True)
+ except subprocess.CalledProcessError as e:
+  detail=(e.stderr or b'').decode('utf-8','replace').lower()
+  if any(k in detail for k in ('rate limit','retry-after','http 429','secondary rate')):
+   raise RuntimeError('GitHub rate bound reached; stop safely and resume exact existing drafts after allowed interval') from None
+  raise RuntimeError('GitHub API/asset operation failed (no credential output)') from None
 
 def api(path,method=None,fields=None):
  check(path.startswith(ROOT+'/'),'API repository scope')
@@ -110,8 +126,10 @@ def prepare(marker):
     tag=output_tag(marker,f,c);style='glass_'+f+'_'+c;body=release_body(marker,style)
     prior=find_output(tag)
     if prior is None:
+     reserve_creations(1)
      prior=api(f'{ROOT}/releases','POST',{'tag_name':tag,'name':style,'body':body,'draft':True,'prerelease':True,'target_commitish':os.environ['GITHUB_SHA']})
     check(prior.get('draft') is True and prior['tag_name']==tag and prior['body']==body,'output candidate collision/not draft')
+ finish_pacing()
  print('PREPARED 18 exact output drafts; no pointers changed')
 def fetch_obj(inv,objects,rec,limit):
  h=rec['sha256'];check(HEX.fullmatch(h),'object digest identity')
@@ -141,26 +159,58 @@ def upload_verified(rel,paths):
   batch=pending[i:i+10]
   current=exact_release(rid)
   check(current.get('draft') is True and current['tag_name']==rel['tag_name'] and current['body']==rel['body'],'draft changed')
-  started=time.monotonic()
+  reserve_creations(len(batch))
   gh(['release','upload',rel['tag_name'],*[str(p) for p,h in batch],'--repo',REPO])
   rows=assets(rid)
   for p,h in batch:
    a=rows.get(p.name);check(a and a['digest']=='sha256:'+h and a['size']==p.stat().st_size,'uploaded asset digest differs')
   inv=rows
-  # Two family jobs at most; sustain <=40 creations/min aggregate, leave
-  # margin under published secondary limit. No repeated idle polling.
-  if i+len(batch)<len(pending):time.sleep(max(0,30-(time.monotonic()-started)))
+  # One job at a time; reservation persists across colors and receipts.
 
  return inv
-def receipt_inventory(rel,receipt,doc,style):
+def bundle_indexes(out,receipt):
+ # Index bytes stay content-addressed exactly as produced; bundle only reduces
+ # GitHub asset creations. Deterministic stored ZIP with sorted unique names.
+ expected={}
+ for p in receipt['packages']:
+  r=p['index'];n=r['sha256']+'.json';old=expected.setdefault(n,r)
+  check(old==r,'conflicting exact index metadata')
+ path=out/'index-bundle.tmp'
+ with zipfile.ZipFile(path,'x',compression=zipfile.ZIP_STORED) as z:
+  for n,r in sorted(expected.items()):
+   b=(out/n).read_bytes();check(len(b)==r['bytes'] and produce.sha(b)==r['sha256'],'exact generated index bytes')
+   info=zipfile.ZipInfo(n,(1980,1,1,0,0,0));info.external_attr=0o100644<<16;z.writestr(info,b)
+ h=hashlib.file_digest(path.open('rb'),'sha256').hexdigest();size=path.stat().st_size;check(0<size<=MAX_INDEX_BUNDLE,'index bundle size bound')
+ final=out/(h+'.picon-index.zip');path.rename(final)
+ receipt['index_bundle']={'sha256':h,'bytes':size}
+ # No individual index assets are uploaded; local index bytes were verified.
+ return final
+def verify_index_bundle(path,receipt):
+ r=receipt['index_bundle'];check(path.stat().st_size==r['bytes'] and hashlib.file_digest(path.open('rb'),'sha256').hexdigest()==r['sha256'],'exact index bundle digest/size')
+ expected={p['index']['sha256']+'.json':p['index'] for p in receipt['packages']}
+ with zipfile.ZipFile(path) as z:
+  names=z.namelist();check(len(names)==len(set(names)) and set(names)==set(expected) and z.testzip() is None,'index bundle exact inventory/CRC')
+  for i in z.infolist():
+   r=expected[i.filename];check(i.file_size==r['bytes'] and 0<i.file_size<=produce.MAX_INDEX and i.compress_type==zipfile.ZIP_STORED,'index member bounds')
+   b=z.read(i);check(produce.sha(b)==r['sha256'],'exact bundled index digest')
+ return True
+def receipt_inventory(rel,receipt,doc,style,local_bundle=None,receipt_uploaded=True):
  check(receipt['style']==style and receipt['state']=='UNSIGNED_OUTPUT_AWAITING_OWNER_SIGNER','receipt type')
  check(receipt['catalogue_sha256']==doc['catalogue_sha256'],'receipt base')
- inv=assets(rel['id']);counts={}
+ inv=assets(rel['id']);counts={};expected=set()
  for p in receipt['packages']:
   check(p['style']==style and p['resolution']=='220x132','package scope')
   counts[p['selector_id']]=counts.get(p['selector_id'],0)+p['png_count']
-  for n,size,h in ((p['sha256']+'.zip',p['bytes'],p['sha256']),(p['index']['sha256']+'.json',p['index']['bytes'],p['index']['sha256'])):
-   a=inv.get(n);check(a and a['size']==size and a['digest']=='sha256:'+h,'receipt asset missing/differs')
+  n=p['sha256']+'.zip';a=inv.get(n);check(a and a['size']==p['bytes'] and a['digest']=='sha256:'+p['sha256'],'receipt archive missing/differs');expected.add(n)
+ r=receipt['index_bundle'];check(HEX.fullmatch(r['sha256']) and type(r['bytes']) is int and 0<r['bytes']<=MAX_INDEX_BUNDLE,'index bundle receipt')
+ n=r['sha256']+'.picon-index.zip';a=inv.get(n);check(a and a['size']==r['bytes'] and a['digest']=='sha256:'+r['sha256'],'receipt index bundle missing/differs');expected.add(n)
+ if local_bundle is None:
+  with tempfile.TemporaryDirectory(prefix='frame-index-readback-') as td:
+   path=read_asset(a,Path(td)/n,MAX_INDEX_BUNDLE,r['sha256']);verify_index_bundle(path,receipt)
+ else:verify_index_bundle(local_bundle,receipt)
+ if receipt_uploaded:
+  n=style+'-receipt.json';raw=produce.jsonbytes(receipt);a=inv.get(n);check(a and a['size']==len(raw) and a['digest']=='sha256:'+produce.sha(raw),'exact receipt metadata');expected.add(n)
+ check(set(inv)==expected,'unexpected output draft assets')
  family=style.removeprefix('glass_').rsplit('_',1)[0]
  check(counts=={s:g[family]['png_count'] for s,g in doc['selectors'].items()},'receipt complete reference count')
  return inv
@@ -204,14 +254,17 @@ def run_family(marker,family):
       return produce.render(frame,produce.image(trans.layer(h)),family)
     else:from_delta=None
     receipt=produce.run(raw,verify,s,objects,out,family,color,reuse_layer=from_delta)
-    check(2*len(receipt['packages'])+1<=MAX_RELEASE_ASSETS,'scope would exceed protected 198 asset cap')
-    paths=sorted(x for x in out.iterdir() if x.name!=receipt_name)
+    bundle=bundle_indexes(out,receipt);verify_index_bundle(bundle,receipt)
+    check(len(receipt['packages'])+2<=MAX_RELEASE_ASSETS,'scope would exceed protected 198 asset cap')
+    (out/receipt_name).write_bytes(produce.jsonbytes(receipt))
+    paths=sorted({out/(p['sha256']+'.zip') for p in receipt['packages']}|{bundle})
     upload_verified(rel,paths)
-    receipt_inventory(rel,receipt,doc,style)
+    receipt_inventory(rel,receipt,doc,style,local_bundle=bundle,receipt_uploaded=False)
     # Receipt is last object; resume gate denotes fully uploaded verified assets.
     upload_verified(rel,[out/receipt_name])
    print(style,'complete exact draft',sum(x['png_count'] for x in receipt['packages']))
   if trans:trans.close()
+  finish_pacing()
 
 def aggregate(marker):
  with tempfile.TemporaryDirectory() as t0:
