@@ -35,7 +35,8 @@ jobs:
       - name: Verify signed sanitized input and prepare exact drafts
         env:
           GH_TOKEN: ${{ github.token }}
-        run: "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py prepare --marker .warder-frame-generation/approve.json
+        run: |
+          "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py prepare --marker .warder-frame-generation/approve.json
 
   family:
     needs: prepare
@@ -68,7 +69,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FRAME_FAMILY: ${{ matrix.family }}
-        run: "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py family --marker .warder-frame-generation/approve.json --family "$FRAME_FAMILY"
+        run: |
+          "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py family --marker .warder-frame-generation/approve.json --family "$FRAME_FAMILY"
 
   aggregate:
     needs: family
@@ -95,4 +97,5 @@ jobs:
       - name: Verify all exact draft receipts (never activate)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py aggregate --marker .warder-frame-generation/approve.json
+        run: |
+          "$RUNNER_TEMP/frame-venv/bin/python" -EsB tools/frame-data/stage.py aggregate --marker .warder-frame-generation/approve.json
