@@ -1,1 +1,21 @@
-{"format":"warder-night-resume-owner-v1","reviewed_source":"40c91d6455a9f0c347081b5e72e45ff7935d8300","capsule_source":"29a3d1c65084f96d91785548ca62e7ee2b4e9e02","input_release_id":505638962,"input_tag":"warder-night-input-6cfe8f875559d338","manifest_sha256":"6cfe8f875559d338d7e431446e94688718a41df05fa567b60f087ed016febe89","scope_sha256":"608e541d5b608dc5544c7feb7006d0a4cfb5e6d10975305b1de85df35698fa33","jobs":{"aux:aux":{"kind":"aux","style":"aux","existing_id":505648720},"station:glass_black_diamond":{"kind":"station","style":"glass_black_diamond","existing_id":505658035}}}
+{
+  "format": "warder-night-resume-owner-v1",
+  "reviewed_source": "67c7463f5e8eaef6e7a757a5850240ddd1cfdf5e",
+  "capsule_source": "29a3d1c65084f96d91785548ca62e7ee2b4e9e02",
+  "input_release_id": 505638962,
+  "input_tag": "warder-night-input-6cfe8f875559d338",
+  "manifest_sha256": "6cfe8f875559d338d7e431446e94688718a41df05fa567b60f087ed016febe89",
+  "scope_sha256": "608e541d5b608dc5544c7feb7006d0a4cfb5e6d10975305b1de85df35698fa33",
+  "jobs": {
+    "aux:aux": {
+      "kind": "aux",
+      "style": "aux",
+      "existing_id": 505648720
+    },
+    "station:glass_black_diamond": {
+      "kind": "station",
+      "style": "glass_black_diamond",
+      "existing_id": 505658035
+    }
+  }
+}
