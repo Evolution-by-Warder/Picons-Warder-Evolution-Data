@@ -44,7 +44,7 @@ def sources(kind,root,w,scope,v):
   need(d['catalogue_sha256']==scope['baseline_v3_sha256'] and [(r['selector'],r['name']) for r in d['items']]==[(r['selector'],r['name']) for r in seed['items']],'Exact gallery source ordering')
   (w/'source-gallery-v1.json').write_bytes(b)
 def output_receipt(kind,root,out):
- receipt=read_json((out/(kind+'.json')).read_bytes());expected=(root/'expected'/('aux' if kind in ('aux','weather') else kind)).read_bytes()
+ receipt=read_json((out/(kind+'.json')).read_bytes());expected=(root/'expected'/(('aux' if kind in ('aux','weather') else kind)+'.json')).read_bytes()
  if kind in ('aux','weather'):
   receipt['approval_receipt_sha256']=sha(expected)
   receipt['packages'].sort(key=lambda r:(r['group'],r['style']))
