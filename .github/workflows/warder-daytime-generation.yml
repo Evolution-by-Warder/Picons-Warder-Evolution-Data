@@ -26,11 +26,14 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Install pinned public compositor prerequisites
-        run: python3 -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5
       - name: Recreate, verify and stage signed-scope receiver ZIPs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -EsB tools/daytime-generation/public_stage.py --style "${{ matrix.style }}" --marker .warder-daytime-generation/approve.json
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/daytime-generation/public_stage.py --style "${{ matrix.style }}" --marker .warder-daytime-generation/approve.json
   ancillary:
     if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
     runs-on: ubuntu-24.04
@@ -47,8 +50,11 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Install pinned public compositor prerequisites
-        run: python3 -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
       - name: Recreate, verify and stage signed-scope ancillary ZIPs
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -EsB tools/daytime-generation/ancillary_stage.py --kind "${{ matrix.kind }}" --marker .warder-daytime-generation/approve.json
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/daytime-generation/ancillary_stage.py --kind "${{ matrix.kind }}" --marker .warder-daytime-generation/approve.json
