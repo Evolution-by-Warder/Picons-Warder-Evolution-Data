@@ -1,0 +1,54 @@
+name: Warder – daytime missing variants
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-daytime-generation/approve.json
+permissions:
+  contents: write
+concurrency:
+  group: warder-daytime-variant-drafts
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        style: [glass_transparent_gold, glass_transparent_sapphire, glass_transparent_ruby, glass_transparent_emerald, glass_transparent_silver, glass_transparent_diamond, freeze_frame_dark, freeze_frame_white, freeze_frame_mirror, freeze_frame_transparent, ice_dark, ice_white, ice_mirror, ice_transparent]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pinned public compositor prerequisites
+        run: python3 -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5
+      - name: Recreate, verify and stage signed-scope receiver ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -EsB tools/daytime-generation/public_stage.py --style "${{ matrix.style }}" --marker .warder-daytime-generation/approve.json
+  ancillary:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        kind: [aux, weather, dab, gallery]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pinned public compositor prerequisites
+        run: python3 -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
+      - name: Recreate, verify and stage signed-scope ancillary ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -EsB tools/daytime-generation/ancillary_stage.py --kind "${{ matrix.kind }}" --marker .warder-daytime-generation/approve.json
