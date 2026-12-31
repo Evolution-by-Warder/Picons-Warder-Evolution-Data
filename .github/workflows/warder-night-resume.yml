@@ -1,0 +1,56 @@
+name: Warder – resume missing verified draft assets
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-night-resume/approve.json
+permissions:
+  contents: write
+concurrency:
+  group: warder-night-resume-drafts
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.jobs.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - id: jobs
+        run: |
+          python3 - <<'PY'
+          import os,json
+          d=json.load(open('.warder-night-resume/approve.json'))
+          assert 1 <= len(d['jobs']) <= 71
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('matrix='+json.dumps(list(d['jobs']))+'\n')
+          PY
+  resume:
+    needs: plan
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pinned public compositor prerequisites
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
+      - name: Reconcile exact missing draft assets respecting rate headers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/night-generation/resume_stage.py --job "${{ matrix.job }}" --marker .warder-night-resume/approve.json
