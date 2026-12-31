@@ -1,0 +1,36 @@
+name: Warder – staged OLED and recent-gallery data
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-night-oled-gallery/approve.json
+permissions:
+  contents: write
+concurrency:
+  group: warder-night-oled-gallery-drafts
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        style: [gallery, freeze_frame_dark, freeze_frame_mirror, freeze_frame_transparent, freeze_frame_white, glass_black_diamond, glass_black_emerald, glass_black_gold, glass_black_ruby, glass_black_sapphire, glass_black_silver, glass_mirror_glass_diamond, glass_mirror_glass_emerald, glass_mirror_glass_gold, glass_mirror_glass_ruby, glass_mirror_glass_sapphire, glass_mirror_glass_silver, glass_transparent_diamond, glass_transparent_emerald, glass_transparent_gold, glass_transparent_ruby, glass_transparent_sapphire, glass_transparent_silver, glass_white_diamond, glass_white_emerald, glass_white_gold, glass_white_ruby, glass_white_sapphire, glass_white_silver, ice_dark, ice_mirror, ice_transparent, ice_white, black, mirror_glass, transparent, white]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pinned public compositor prerequisites
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5
+      - name: Recreate, verify and stage signed-scope receiver ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/night-generation/oled_gallery_stage.py --style "${{ matrix.style }}" --marker .warder-night-oled-gallery/approve.json
