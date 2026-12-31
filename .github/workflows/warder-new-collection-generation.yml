@@ -1,0 +1,33 @@
+name: Warder – complete collection generation
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-new-collection/approve.json
+permissions:
+  contents: write
+concurrency:
+  group: warder-new-complete-collection
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        style: [mirror_diamond, mirror_emerald, mirror_gold, mirror_ruby, mirror_sapphire, mirror_silver, freeze_frame_dark, freeze_frame_white, freeze_frame_mirror, freeze_frame_transparent, ice_dark, ice_white, ice_mirror, ice_transparent]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pinned public compositor prerequisites
+        run: python3 -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5
+      - name: Recreate and upload exact approved receiver ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -EsB tools/new-collection/public_stage.py --style "${{ matrix.style }}" --marker .warder-new-collection/approve.json
