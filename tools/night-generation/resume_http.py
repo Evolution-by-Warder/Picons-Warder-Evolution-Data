@@ -139,9 +139,11 @@ def get_binary(a,target,n,digest=None):
    if i==4:raise
    wait_retry(e,i)
 
-# These are two exact unfinished uploads from the first generation, not
+# These are exact unfinished uploads from the first generation, not
 # previous production assets. All other retained entries remain immutable.
 STARTER_RECOVERY={
+ 505662977: (979423000,'9f63ed5aae32035c386757fadde7a99712eee864ef5b178fbe661771ed396c84.zip',10887954,'piconframes-glass-black-gold-608e541d5b608dc5','29a3d1c65084f96d91785548ca62e7ee2b4e9e02'),
+ 505663349: (979422883,'9bdcf0695316bace573470d42caf443629ad75c88e5746e96e1d03afe23adb4a.zip',76613596,'piconframes-glass-black-ruby-608e541d5b608dc5','29a3d1c65084f96d91785548ca62e7ee2b4e9e02'),
  505658035: (979421761,'fe56115a21936bfa865b3b5635cf02809d35797421746015447a2096b1dc5e9a.zip',105038787,'piconframes-glass-black-diamond-608e541d5b608dc5','29a3d1c65084f96d91785548ca62e7ee2b4e9e02'),
  505648720: (979422755,'ff5e0a97cba50bda58865902d51e424a43e85637145fdbe58cabb73c64c42c3b.zip',71255732,'piconframes-night-aux-608e541d5b608dc5','9a3d5d0af7b41010d526489fa25d3a4f995b51a1'),
 }
