@@ -1,0 +1,37 @@
+name: Warder – reconcile native classic source membership
+on:
+  push:
+    branches: [main]
+    paths:
+      - .warder-night-native-reconcile/approve.json
+permissions:
+  contents: write
+concurrency:
+  group: warder-night-native-reconcile-drafts
+  cancel-in-progress: false
+jobs:
+  native:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        resolution: ['50x30','400x240']
+        family: [black, white]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Install pinned compositor prerequisites
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5
+      - name: Rebuild exact native inventory, stage without activation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/night-generation/native_reconcile_stage.py --resolution "${{ matrix.resolution }}" --family "${{ matrix.family }}" --marker .warder-night-native-reconcile/approve.json
