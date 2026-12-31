@@ -94,13 +94,13 @@ def stage(kind,tag,marker,out,receipt,h):
  print('NIGHT_ANCILLARY_OUTPUT',kind,r['id'],tag,h,len(files),flush=True)
 def main():
  p=argparse.ArgumentParser();p.add_argument('--kind',choices=('aux','weather','dab'),required=True);p.add_argument('--marker',type=Path,required=True);args=p.parse_args()
- marker=read_json(args.marker.read_bytes());gate(marker,args.marker)
+ marker=read_json(args.marker.read_bytes());from native_stage import gate as retry_gate;retry_gate(marker,args.marker,'.warder-night-ancillary/approve.json','warder-night-ancillary-owner-v1');source_marker={k:marker[k] for k in ('input_release_id','input_tag','manifest_sha256','scope_sha256')};source_marker['reviewed_source']=marker['capsule_source']
  with tempfile.TemporaryDirectory() as td:
-  w=Path(td);scope,root=input_files(marker,w)
+  w=Path(td);scope,root=input_files(source_marker,w)
   for n,k in [('v3.json','baseline_v3_sha256'),('v3.json.sig','baseline_v3_sig_sha256')]:
    b=subprocess.check_output(['git','show',marker['reviewed_source']+':catalogue/'+n]);need(sha(b)==scope[k],'Generator source moved signed baseline');(w/n).write_bytes(b)
   Ed25519PublicKey.from_public_bytes(PUB).verify((w/'v3.json.sig').read_bytes(),(w/'v3.json').read_bytes());v=read_json((w/'v3.json').read_bytes())
-  for n in ('aux_layers.py','cam_contrast.py','ancillary_render.py','render.py','produce_aux.py','produce_dab.py','produce_gallery.py','prepare_source.py'):shutil.copyfile(HERE/n,root/n)
+  for n in ('aux_layers.py','cam_contrast.py','ancillary_render.py','render.py','produce_aux.py','produce_dab.py','prepare_source.py'):shutil.copyfile(HERE/n,root/n)
   shutil.copyfile(HERE/'delta_layer.py',root/'recipe/delta_layer.py')
   env=os.environ.copy();env.pop('GH_TOKEN',None);env.pop('GITHUB_TOKEN',None)
   sources(args.kind,root,w,scope,v);out=w/'output'
