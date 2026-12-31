@@ -1,21 +1,356 @@
 {
   "format": "warder-night-resume-owner-v1",
-  "reviewed_source": "67c7463f5e8eaef6e7a757a5850240ddd1cfdf5e",
+  "reviewed_source": "e3358af205aa9ca9b573426a0177228444f4ab6e",
   "capsule_source": "29a3d1c65084f96d91785548ca62e7ee2b4e9e02",
   "input_release_id": 505638962,
   "input_tag": "warder-night-input-6cfe8f875559d338",
   "manifest_sha256": "6cfe8f875559d338d7e431446e94688718a41df05fa567b60f087ed016febe89",
   "scope_sha256": "608e541d5b608dc5544c7feb7006d0a4cfb5e6d10975305b1de85df35698fa33",
   "jobs": {
-    "aux:aux": {
-      "kind": "aux",
-      "style": "aux",
-      "existing_id": 505648720
-    },
-    "station:glass_black_diamond": {
+    "station:glass_black_gold": {
       "kind": "station",
+      "style": "glass_black_gold",
+      "existing_id": 505662977
+    },
+    "station:glass_black_ruby": {
+      "kind": "station",
+      "style": "glass_black_ruby",
+      "existing_id": 505663349
+    },
+    "station:glass_black_emerald": {
+      "kind": "station",
+      "style": "glass_black_emerald",
+      "existing_id": 505661913
+    },
+    "native:50x30-white": {
+      "kind": "native",
+      "style": "50x30-white",
+      "existing_id": 505666682
+    },
+    "native:50x30-black": {
+      "kind": "native",
+      "style": "50x30-black",
+      "existing_id": 505666720
+    },
+    "oled:freeze_frame_white": {
+      "kind": "oled",
+      "style": "freeze_frame_white",
+      "existing_id": 505670483
+    },
+    "native:400x240-black": {
+      "kind": "native",
+      "style": "400x240-black",
+      "existing_id": null
+    },
+    "native:400x240-white": {
+      "kind": "native",
+      "style": "400x240-white",
+      "existing_id": null
+    },
+    "station:glass_black_sapphire": {
+      "kind": "station",
+      "style": "glass_black_sapphire",
+      "existing_id": null
+    },
+    "station:glass_black_silver": {
+      "kind": "station",
+      "style": "glass_black_silver",
+      "existing_id": null
+    },
+    "station:glass_mirror_glass_diamond": {
+      "kind": "station",
+      "style": "glass_mirror_glass_diamond",
+      "existing_id": null
+    },
+    "station:glass_mirror_glass_emerald": {
+      "kind": "station",
+      "style": "glass_mirror_glass_emerald",
+      "existing_id": null
+    },
+    "station:glass_mirror_glass_gold": {
+      "kind": "station",
+      "style": "glass_mirror_glass_gold",
+      "existing_id": null
+    },
+    "station:glass_mirror_glass_ruby": {
+      "kind": "station",
+      "style": "glass_mirror_glass_ruby",
+      "existing_id": null
+    },
+    "station:glass_mirror_glass_sapphire": {
+      "kind": "station",
+      "style": "glass_mirror_glass_sapphire",
+      "existing_id": null
+    },
+    "station:glass_mirror_glass_silver": {
+      "kind": "station",
+      "style": "glass_mirror_glass_silver",
+      "existing_id": null
+    },
+    "station:glass_transparent_diamond": {
+      "kind": "station",
+      "style": "glass_transparent_diamond",
+      "existing_id": null
+    },
+    "station:glass_transparent_emerald": {
+      "kind": "station",
+      "style": "glass_transparent_emerald",
+      "existing_id": null
+    },
+    "station:glass_transparent_gold": {
+      "kind": "station",
+      "style": "glass_transparent_gold",
+      "existing_id": null
+    },
+    "station:glass_transparent_ruby": {
+      "kind": "station",
+      "style": "glass_transparent_ruby",
+      "existing_id": null
+    },
+    "station:glass_transparent_sapphire": {
+      "kind": "station",
+      "style": "glass_transparent_sapphire",
+      "existing_id": null
+    },
+    "station:glass_transparent_silver": {
+      "kind": "station",
+      "style": "glass_transparent_silver",
+      "existing_id": null
+    },
+    "station:glass_white_diamond": {
+      "kind": "station",
+      "style": "glass_white_diamond",
+      "existing_id": null
+    },
+    "station:glass_white_emerald": {
+      "kind": "station",
+      "style": "glass_white_emerald",
+      "existing_id": null
+    },
+    "station:glass_white_gold": {
+      "kind": "station",
+      "style": "glass_white_gold",
+      "existing_id": null
+    },
+    "station:glass_white_ruby": {
+      "kind": "station",
+      "style": "glass_white_ruby",
+      "existing_id": null
+    },
+    "station:glass_white_sapphire": {
+      "kind": "station",
+      "style": "glass_white_sapphire",
+      "existing_id": null
+    },
+    "station:glass_white_silver": {
+      "kind": "station",
+      "style": "glass_white_silver",
+      "existing_id": null
+    },
+    "station:ice_dark": {
+      "kind": "station",
+      "style": "ice_dark",
+      "existing_id": null
+    },
+    "station:ice_mirror": {
+      "kind": "station",
+      "style": "ice_mirror",
+      "existing_id": null
+    },
+    "station:ice_transparent": {
+      "kind": "station",
+      "style": "ice_transparent",
+      "existing_id": null
+    },
+    "station:ice_white": {
+      "kind": "station",
+      "style": "ice_white",
+      "existing_id": null
+    },
+    "station:black": {
+      "kind": "station",
+      "style": "black",
+      "existing_id": null
+    },
+    "station:mirror_glass": {
+      "kind": "station",
+      "style": "mirror_glass",
+      "existing_id": null
+    },
+    "station:transparent": {
+      "kind": "station",
+      "style": "transparent",
+      "existing_id": null
+    },
+    "station:white": {
+      "kind": "station",
+      "style": "white",
+      "existing_id": null
+    },
+    "oled:freeze_frame_transparent": {
+      "kind": "oled",
+      "style": "freeze_frame_transparent",
+      "existing_id": null
+    },
+    "oled:glass_black_diamond": {
+      "kind": "oled",
       "style": "glass_black_diamond",
-      "existing_id": 505658035
+      "existing_id": null
+    },
+    "oled:glass_black_emerald": {
+      "kind": "oled",
+      "style": "glass_black_emerald",
+      "existing_id": null
+    },
+    "oled:glass_black_gold": {
+      "kind": "oled",
+      "style": "glass_black_gold",
+      "existing_id": null
+    },
+    "oled:glass_black_ruby": {
+      "kind": "oled",
+      "style": "glass_black_ruby",
+      "existing_id": null
+    },
+    "oled:glass_black_sapphire": {
+      "kind": "oled",
+      "style": "glass_black_sapphire",
+      "existing_id": null
+    },
+    "oled:glass_black_silver": {
+      "kind": "oled",
+      "style": "glass_black_silver",
+      "existing_id": null
+    },
+    "oled:glass_mirror_glass_diamond": {
+      "kind": "oled",
+      "style": "glass_mirror_glass_diamond",
+      "existing_id": null
+    },
+    "oled:glass_mirror_glass_emerald": {
+      "kind": "oled",
+      "style": "glass_mirror_glass_emerald",
+      "existing_id": null
+    },
+    "oled:glass_mirror_glass_gold": {
+      "kind": "oled",
+      "style": "glass_mirror_glass_gold",
+      "existing_id": null
+    },
+    "oled:glass_mirror_glass_ruby": {
+      "kind": "oled",
+      "style": "glass_mirror_glass_ruby",
+      "existing_id": null
+    },
+    "oled:glass_mirror_glass_sapphire": {
+      "kind": "oled",
+      "style": "glass_mirror_glass_sapphire",
+      "existing_id": null
+    },
+    "oled:glass_mirror_glass_silver": {
+      "kind": "oled",
+      "style": "glass_mirror_glass_silver",
+      "existing_id": null
+    },
+    "oled:glass_transparent_diamond": {
+      "kind": "oled",
+      "style": "glass_transparent_diamond",
+      "existing_id": null
+    },
+    "oled:glass_transparent_emerald": {
+      "kind": "oled",
+      "style": "glass_transparent_emerald",
+      "existing_id": null
+    },
+    "oled:glass_transparent_gold": {
+      "kind": "oled",
+      "style": "glass_transparent_gold",
+      "existing_id": null
+    },
+    "oled:glass_transparent_ruby": {
+      "kind": "oled",
+      "style": "glass_transparent_ruby",
+      "existing_id": null
+    },
+    "oled:glass_transparent_sapphire": {
+      "kind": "oled",
+      "style": "glass_transparent_sapphire",
+      "existing_id": null
+    },
+    "oled:glass_transparent_silver": {
+      "kind": "oled",
+      "style": "glass_transparent_silver",
+      "existing_id": null
+    },
+    "oled:glass_white_diamond": {
+      "kind": "oled",
+      "style": "glass_white_diamond",
+      "existing_id": null
+    },
+    "oled:glass_white_emerald": {
+      "kind": "oled",
+      "style": "glass_white_emerald",
+      "existing_id": null
+    },
+    "oled:glass_white_gold": {
+      "kind": "oled",
+      "style": "glass_white_gold",
+      "existing_id": null
+    },
+    "oled:glass_white_ruby": {
+      "kind": "oled",
+      "style": "glass_white_ruby",
+      "existing_id": null
+    },
+    "oled:glass_white_sapphire": {
+      "kind": "oled",
+      "style": "glass_white_sapphire",
+      "existing_id": null
+    },
+    "oled:glass_white_silver": {
+      "kind": "oled",
+      "style": "glass_white_silver",
+      "existing_id": null
+    },
+    "oled:ice_dark": {
+      "kind": "oled",
+      "style": "ice_dark",
+      "existing_id": null
+    },
+    "oled:ice_mirror": {
+      "kind": "oled",
+      "style": "ice_mirror",
+      "existing_id": null
+    },
+    "oled:ice_transparent": {
+      "kind": "oled",
+      "style": "ice_transparent",
+      "existing_id": null
+    },
+    "oled:ice_white": {
+      "kind": "oled",
+      "style": "ice_white",
+      "existing_id": null
+    },
+    "oled:black": {
+      "kind": "oled",
+      "style": "black",
+      "existing_id": null
+    },
+    "oled:mirror_glass": {
+      "kind": "oled",
+      "style": "mirror_glass",
+      "existing_id": null
+    },
+    "oled:transparent": {
+      "kind": "oled",
+      "style": "transparent",
+      "existing_id": null
+    },
+    "oled:white": {
+      "kind": "oled",
+      "style": "white",
+      "existing_id": null
     }
   }
 }
