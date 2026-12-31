@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Resume only failed nightly draft outputs using one scoped owner marker.
-Working partial assets are never deleted or uploaded again. No activation.
+Verified uploaded assets remain immutable. Explicit unfinished starter recovery only. No activation.
 """
 import argparse,hashlib,io,json,os,re,shutil,subprocess,sys,tempfile,zipfile
 from pathlib import Path
@@ -38,9 +38,16 @@ def final_stage(kind,style,out,receipt,marker):
  else:
   old=out/(style+'.json');h=fh(old);old.rename(out/(h+'.receipt.json'));tag='piconframes-'+style.replace('_','-')+'-'+SCOPE[:16];name='Warder full night '+style;body='WARDER FULL MASTER REBUILD '+SCOPE+'; draft only, no signed pointer activation.'
  r=net.draft(tag,marker,name,body);a=ps.inv(r['id']);files={p.name:p for p in out.iterdir() if p.is_file()};need(set(a)<=set(files) and len(files)<=198,'Unexpected retained candidate assets')
+ # Preflight every retained uploaded byte before any mutation.
+ for n,x in a.items():
+  if net.asset_exact(x,files[n]):continue
+  spec=net.STARTER_RECOVERY.get(r['id'])
+  need(spec is not None and x['id']==spec[0] and n==spec[1] and x['state']=='starter' and x['digest'] is None,'Retained draft digest differs')
  retained=0
  for n,p in sorted(files.items()):
-  if n in a:need(net.asset_exact(a[n],p),'Retained draft digest differs');retained+=1;continue
+  if n in a:
+   if net.asset_exact(a[n],p):retained+=1;continue
+   net.recover_exact_starter(r,a[n],p,ps.inv)
   net.upload_file(r,p,ps.inv)
  a=ps.inv(r['id']);need(set(a)==set(files),'Incomplete remote draft')
  for n,p in files.items():need(net.asset_exact(a[n],p),'Remote readback digest/extent mismatch')

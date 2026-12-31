@@ -138,3 +138,45 @@ def get_binary(a,target,n,digest=None):
   except Retryable as e:
    if i==4:raise
    wait_retry(e,i)
+
+# These are two exact unfinished uploads from the first generation, not
+# previous production assets. All other retained entries remain immutable.
+STARTER_RECOVERY={
+ 505658035: (979421761,'fe56115a21936bfa865b3b5635cf02809d35797421746015447a2096b1dc5e9a.zip',105038787,'piconframes-glass-black-diamond-608e541d5b608dc5','29a3d1c65084f96d91785548ca62e7ee2b4e9e02'),
+ 505648720: (979422755,'ff5e0a97cba50bda58865902d51e424a43e85637145fdbe58cabb73c64c42c3b.zip',71255732,'piconframes-night-aux-608e541d5b608dc5','9a3d5d0af7b41010d526489fa25d3a4f995b51a1'),
+}
+
+def recover_exact_starter(r,a,p,inventory):
+ rid=r['id'];spec=STARTER_RECOVERY.get(rid)
+ need(spec is not None,'No exact starter recovery authorization')
+ aid,name,size,tag,target=spec
+ need(p.name==name and p.stat().st_size==size and hashlib.file_digest(p.open('rb'),'sha256').hexdigest()==name[:-4],'Locally regenerated exact starter payload differs')
+ path=f'{API}/releases/assets/{aid}'
+ def verify_asset(x):
+  need(x['id']==aid and x['name']==name and x['state']=='starter' and x['digest'] is None and x['size']==size and x['download_count']==0,'Starter changed; no deletion')
+ def verify_release():
+  q=get_json(f'{API}/releases/{rid}')
+  need(q['id']==rid and q['draft'] and q['prerelease'] and q['tag_name']==tag and q['target_commitish']==target,'Not exact original draft')
+ verify_asset(a);verify_release();verify_asset(get_json(path))
+ before=inventory(rid);verify_asset(before[name])
+ # An unsuccessful upload may have a nonzero listed size. Read the actual
+ # authenticated binary endpoint and only proceed on explicit absent bytes.
+ st,h,b=req(HOST+path,headers={'Accept':'application/octet-stream'},limit=size+1)
+ if st in (301,302,303,307,308):
+  url=h.get('Location','');u=urllib.parse.urlsplit(url)
+  need(u.scheme=='https' and u.hostname in ('release-assets.githubusercontent.com','objects.githubusercontent.com'),'Unsafe starter redirect')
+  st,h,b=req(url,limit=size+1,authorization=False)
+ print('STARTER_BINARY_PROBE',rid,aid,st,len(b),h.get('Content-Type',''),flush=True)
+ if st==200 and len(b)==size and hashlib.sha256(b).hexdigest()==name[:-4]:
+  raise ValueError('Starter contains verified complete binary; retained, requires reconciliation')
+ need(st in (404,410) or (st==200 and len(b)==0),'Starter binary absence not proven; no deletion')
+ verify_release();verify_asset(get_json(path))
+ current=inventory(rid);verify_asset(current[name])
+ def identity(x):
+  return (x['id'],x['name'],x['state'],x['size'],x['digest'])
+ need({n:identity(x) for n,x in current.items()}=={n:identity(x) for n,x in before.items()},'Draft inventory changed')
+ st,h,b=req(HOST+path,'DELETE',limit=64*1024)
+ checked(st,h,b,'exact unfinished starter deletion',(204,))
+ after=inventory(rid)
+ need(name not in after and {n:identity(x) for n,x in after.items()}=={n:identity(x) for n,x in current.items() if n!=name},'Unexpected draft inventory after recovery')
+ print('STARTER_RECOVERED',rid,aid,name,'preserved',len(after),flush=True)
