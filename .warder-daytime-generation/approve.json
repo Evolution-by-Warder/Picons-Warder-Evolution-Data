@@ -1,8 +1,8 @@
 {
   "format": "warder-daytime-generation-owner-v1",
-  "reviewed_source": "c1a5840b768e52239646f583e9c754d3477fc023",
-  "input_release_id": 505319996,
-  "input_tag": "warder-daytime-input-20ed021fc90f2b25",
-  "manifest_sha256": "20ed021fc90f2b2558634a841ed1a5e235ed3c6c56083c30d388bdeba75060f3",
+  "reviewed_source": "9269c6868dcc7435e28d6b5f2c790b83ad681ffd",
+  "input_release_id": 505326892,
+  "input_tag": "warder-daytime-input-169dd993c6365059",
+  "manifest_sha256": "169dd993c6365059046de1242143fcf35714d2af667da882b8fd82519694b975",
   "scope_sha256": "72a6787358a7270b90f01a18b43a78d7c0654a6c944e8a616a518148ae8d5f29"
 }
