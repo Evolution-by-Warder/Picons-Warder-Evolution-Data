@@ -100,7 +100,13 @@ def run(out):
   for s,r in old['releases'].items():
    family=s.removeprefix('glass_').rsplit('_',1)[0];tag='piconframes-'+family+'-'+s.rsplit('_',1)[1]+'-'+SCOPE[:16];r['tag']=tag;plan['retags'][str(r['id'])]=tag
   for p in old['packages']:p['release_tag']=old['releases'][p['style']]['tag']
-  docs['frames-v1']=J(old);docs['frames-v2']=J(new);g=read_json(docs['recent-gallery-v2']);g['frame_catalogue_sha256']=sha(docs['frames-v2']);docs['recent-gallery-v2']=J(g)
+  docs['frames-v1']=J(old);docs['frames-v2']=J(new);g=read_json(docs['recent-gallery-v2']);g['frame_catalogue_sha256']=sha(docs['frames-v2'])
+  source=read_json(docs['recent-gallery-v1'])
+  need(seed['items']==g['items'],'Seed receipt differs')
+  for x,y in zip(g['items'],source['items']):
+   need(set(x)=={'selector','name','variants','full_png','source_gallery_sha256'} and (x['selector'],x['name'])==(y['selector'],y['name']),'Wrong exact staging gallery record')
+   need(all(x['full_png'][s]=={'sha256':r['png_sha256'],'bytes':r['png_bytes']} for s,r in y['variants'].items()),'Full preview source differs from exact V1 ranges')
+  g['items']=[{k:x[k] for k in ('selector','name','variants')} for x in g['items']];seed['items']=g['items'];docs['recent-gallery-v2']=J(g)
   plan['catalogues']={n:{'sha256':sha(b),'bytes':len(b)} for n,b in docs.items()}
   plan['format']='warder-night-split-publication-plan-v1';plan['legacy_alias_artifact']={'id':ARTIFACT,'sha256':ARTIFACT_SHA,'plan_sha256':PLAN_SHA}
   load_readers(w);schema(docs,seed);rec=recovery();schema(rec)
