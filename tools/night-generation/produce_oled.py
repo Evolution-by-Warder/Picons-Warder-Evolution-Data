@@ -45,6 +45,12 @@ _mbc_ledger_raw=Path(__file__).with_name('mbc-masr-comedy-20270101.json').read_b
 need(R.sha(_mbc_ledger_raw)=='a160f02cd95bc862ba813fa76f226a66d26edf0e129338f5b0ccf288a4fd48d3','canonical MBC source ledger')
 mem,_mbc_replay=_apply_active_mbc_alias(groups,mem,json.loads(_mbc_ledger_raw),scope['group_map_sha256'],scope['final_membership_sha256'])
 print('WARDER_ACTIVE_SOURCE_ALIAS_REBIND',R.sha(J(_mbc_replay)),flush=True)
+# Exact owner-approved Sabhah original bytes and additive membership after MBC.
+from active_source_additions import apply as _apply_sabhah_additions
+_sabhah_raw=Path(__file__).with_name('sabhah-20270101.json').read_bytes()
+need(R.sha(_sabhah_raw)=='443651059604056dba7e816c4709c32b7e2fe8490da4c80d82aef211eace2338','canonical Sabhah source ledger')
+groups,mem,_sabhah_replay=_apply_sabhah_additions(groups,mem,json.loads(_sabhah_raw),_mbc_replay,R.R)
+print('WARDER_ACTIVE_SOURCE_ADDITIONS',R.sha(J(_sabhah_replay)),flush=True)
 STYLES=tuple(scope['styles'])
 
 def full_png_for(g,style,base,z):

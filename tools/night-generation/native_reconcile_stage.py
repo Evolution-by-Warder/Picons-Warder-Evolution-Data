@@ -14,6 +14,11 @@ def _mbc_native_rebind(raw,selector,resolution):
  data=Path(__file__).with_name('mbc-masr-comedy-20270101.json').read_bytes()
  need(sha(data)=='a160f02cd95bc862ba813fa76f226a66d26edf0e129338f5b0ccf288a4fd48d3','canonical MBC source ledger')
  return _apply_active_mbc_native(raw,selector,resolution,read_json(data))
+from active_source_additions import native as _sabhah_native
+def _sabhah_native_additions(sel,res,family,scope,raw,prev):
+ data=Path(__file__).with_name('sabhah-20270101.json').read_bytes()
+ need(sha(data)=='443651059604056dba7e816c4709c32b7e2fe8490da4c80d82aef211eace2338','canonical Sabhah source ledger')
+ return _sabhah_native(sel,res,family,read_json(data),scope['master_manifest_sha256'],raw,prev)
 SIZES=('50x30','400x240');FAMILIES=('transparent','black','white');MARKER='.warder-night-native-reconcile/approve.json'
 def gate(m,path,expected_path=MARKER,expected_format='warder-night-native-reconcile-owner-v1'):
  e=read_json(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes());h=os.environ['GITHUB_SHA'];need(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REPOSITORY_ID')==str(RID) and os.environ.get('GITHUB_REF')=='refs/heads/main' and os.environ.get('GITHUB_ACTOR_ID')=='44697180' and os.environ.get('GITHUB_EVENT_NAME')=='push' and e['repository']['id']==RID and e['repository']['private'] is False and e['sender']['id']==44697180 and e['after']==h and not e['forced'] and not e['deleted'],'Owner marker event')
@@ -53,17 +58,21 @@ def produce(v,scope,root,res,family,out,source=read_rows,selected=None,fallback=
  dab=set(v['dab']['transparent']['files']);removed={(x['selector'],x['ref']) for x in scope['dab_duplicate_refs']};out.mkdir(parents=True,exist_ok=True);rows=[];indexes={};source_counts={};prior_counts={};separated=[];fallback_50=[];held_native=[];native_ref_differences=[]
  for sel,refs in sorted(groups.items()):
   raw=source(v,refs,size);prev=raw if family=='transparent' else source(v,old[sel],size);raw=_mbc_native_rebind(raw,sel,res);prior_counts[sel]=len(prev)
+  additions=_sabhah_native_additions(sel,res,family,scope,raw,prev)
   exact_source=set(raw);desired=set(prev);missing=sorted(desired-exact_source);extra=sorted(exact_source-desired)
   if missing or extra:native_ref_differences.append({'selector':sel,'prior_style_only':missing,'transparent_only':extra})
   # Keep the prior native family reference keys. New 220 artwork is usable at
   # 50x30 only by downsampling an exact verified source, never upscaling for 400.
   raw={n:raw[n] for n in desired&exact_source};retained={}
   for n in missing:
+   if n in additions:continue
    if res=='50x30' and fallback is not None:
     data=fallback(sel,n,family)
     if data is not None:raw[n]=data;fallback_50.append([sel,n]);continue
    retained[n]=prev[n];held_native.append({'selector':sel,'ref':n,'sha256':sha(prev[n]),'reason':'exact original native transparent source absent; prior bytes unchanged'})
   raw.update(retained)
+  raw.update(additions)
+  fallback_50.extend([sel,n] for n in additions)
   for n in list(raw):
    if n.startswith('4115_'):
     need((sel,n) in removed and n in dab,'Unreconciled native DAB');separated.append([sel,n]);del raw[n]

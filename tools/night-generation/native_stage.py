@@ -14,6 +14,11 @@ def _mbc_native_rebind(raw,selector,resolution):
  data=Path(__file__).with_name('mbc-masr-comedy-20270101.json').read_bytes()
  need(sha(data)=='a160f02cd95bc862ba813fa76f226a66d26edf0e129338f5b0ccf288a4fd48d3','canonical MBC source ledger')
  return _apply_active_mbc_native(raw,selector,resolution,read_json(data))
+from active_source_additions import native as _sabhah_native
+def _sabhah_native_additions(sel,res,family,scope,raw,prev):
+ data=Path(__file__).with_name('sabhah-20270101.json').read_bytes()
+ need(sha(data)=='443651059604056dba7e816c4709c32b7e2fe8490da4c80d82aef211eace2338','canonical Sabhah source ledger')
+ return _sabhah_native(sel,res,family,read_json(data),scope['master_manifest_sha256'],raw,prev)
 SIZES=('50x30','400x240');FAMILIES=('transparent','black','white');MARKER='.warder-night-native/approve.json'
 def gate(m,path,expected_path=MARKER,expected_format='warder-night-native-owner-v1'):
  e=read_json(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes());h=os.environ['GITHUB_SHA'];need(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REPOSITORY_ID')==str(RID) and os.environ.get('GITHUB_REF')=='refs/heads/main' and os.environ.get('GITHUB_ACTOR_ID')=='44697180' and os.environ.get('GITHUB_EVENT_NAME')=='push' and e['repository']['id']==RID and e['repository']['private'] is False and e['sender']['id']==44697180 and e['after']==h and not e['forced'] and not e['deleted'],'Owner marker event')
@@ -53,6 +58,8 @@ def produce(v,scope,root,res,family,out,source=read_rows,selected=None):
  dab=set(v['dab']['transparent']['files']);removed={(x['selector'],x['ref']) for x in scope['dab_duplicate_refs']};out.mkdir(parents=True,exist_ok=True);rows=[];indexes={};source_counts={};prior_counts={};separated=[]
  for sel,refs in sorted(groups.items()):
   raw=source(v,refs,size);prev=raw if family=='transparent' else source(v,old[sel],size);raw=_mbc_native_rebind(raw,sel,res);need(set(prev)==set(raw),'Native style/reference mismatch '+sel+' '+res+' '+family);prior_counts[sel]=len(prev)
+  additions=_sabhah_native_additions(sel,res,family,scope,raw,prev)
+  raw.update(additions)
   for n in list(raw):
    if n.startswith('4115_'):
     need((sel,n) in removed and n in dab,'Unreconciled native DAB');separated.append([sel,n]);del raw[n]
@@ -66,7 +73,7 @@ def produce(v,scope,root,res,family,out,source=read_rows,selected=None):
      b=q.read(key);img=Image.open(io.BytesIO(b));img.load();need(sha(b)==d and img.size==size and img.format=='PNG','Exact native PNG readback')
    data=J(idx);ih=sha(data);indexes[ih]=data;parts.append({'selector_id':sel,'style':style,'resolution':res,'part_index':part,'sha256':h,'bytes':n,'png_count':len(idx),'index':{'sha256':ih,'bytes':len(data)},'source_index_sha256':source_hash});part+=1;idx={};total=0
   for n,b in sorted(raw.items()):
-   data=composite(b,base,family);budget=len(data)+2*len(n)+200
+   data=b if n in additions else composite(b,base,family);budget=len(data)+2*len(n)+200
    if idx and total+budget>cap:finish();z=zipfile.ZipFile(tmp,'w',zipfile.ZIP_STORED)
    z.writestr(zinfo(n),data);idx[n]=sha(data);total+=budget
   if idx:finish()
