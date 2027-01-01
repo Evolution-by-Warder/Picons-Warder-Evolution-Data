@@ -34,8 +34,9 @@ def glass_base(folder,w):
   with tarfile.open(fileobj=io.BytesIO(b),mode='r:*') as z:
    data=[x for x in z.getmembers() if Path(x.name).name.startswith('data.tar')];need(len(data)==1,'IPK data archive');raw=z.extractfile(data[0]).read()
  with tarfile.open(fileobj=io.BytesIO(raw),mode='r:*') as z:
+  print('BASE_READER_PATHS',[(x.name,x.size,x.type.decode('ascii','replace')) for x in z.getmembers() if 'warder_standalone' in x.name.lower() or 'warder_podpis' in x.name.lower()],flush=True)
   for n in ('warder_standalone.py','warder_podpis.py'):
-   members=[x for x in z.getmembers() if x.name.endswith('/setupGlass17/'+n) and x.isfile()];need(len(members)==1,'Missing deployed skin base '+n);(folder/n).write_bytes(z.extractfile(members[0]).read())
+   members=[x for x in z.getmembers() if Path(x.name).name==n and x.isfile()];need(len(members)==1,'Missing or ambiguous deployed skin base '+n);(folder/n).write_bytes(z.extractfile(members[0]).read())
 def load_readers(w):
  hub=w/'hub';glass=w/'glass';glass.mkdir();(glass/'__init__.py').write_text('')
  runtime('PiconHub-Warder-Evolution',HUB,'plugin/update/runtime',('warder_standalone.py','warder_frame_archives.py','warder_frame_archives_v2.py','warder_dab_frames_v2.py','warder_dab_positions.py','warder_gallery_recent.py','warder_gallery_v2.py'),hub)
