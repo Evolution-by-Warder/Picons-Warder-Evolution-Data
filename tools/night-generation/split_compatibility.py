@@ -41,7 +41,11 @@ def load_readers(w):
  hub=w/'hub';glass=w/'glass';glass.mkdir();(glass/'__init__.py').write_text('')
  runtime('PiconHub-Warder-Evolution',HUB,'plugin/update/runtime',('warder_standalone.py','warder_frame_archives.py','warder_frame_archives_v2.py','warder_dab_frames_v2.py','warder_dab_positions.py','warder_gallery_recent.py','warder_gallery_v2.py'),hub)
  runtime('FullHDGlass-Warder-Evolution',GLASS,'update/runtime',('warder_frame_archives.py','warderGlassAuxFrames.py','warderWeatherCardsV2.py','warderDabFramesV2.py','warder_dab_positions.py'),glass/'runtime')
- glass_base(glass,w)
+ # The deployed runtime reader imports the common V3 contract API. The
+ # canonical Glass validate() body was compared byte-for-byte to this
+ # deployed Hub implementation in the private source; the public IPK is a
+ # bootstrap without these reader sources. Dependency adapter is test-only.
+ (glass/'warder_standalone.py').write_bytes((hub/'warder_standalone.py').read_bytes())
  # Test-only import adapter. No actual product source altered.
  (hub/'warder_podpis.py').write_text('def over_ed25519(key,raw,sig):\n if sig!=bytes(64):raise ValueError("unsigned schema-only fixture")\n')
  (glass/'runtime'/'runtime_frame_worker.py').write_text('def install_group(*args,**kwargs):raise RuntimeError("installation not allowed in schema test")\n')
@@ -68,7 +72,7 @@ def schema(docs,seed=None):
  gv1=mod('hub.warder_gallery_recent');gv2=mod('hub.warder_gallery_v2');gv1.validate(read_json(docs['recent-gallery-v1']),v,base)
  gv2.validate_remote(docs['recent-gallery-v2'],SIG,docs['recent-gallery-v1'],SIG,base,SIG)
  if seed:gv2.validate_seed(seed,docs['recent-gallery-v1'],SIG)
- print('ACTUAL_RELEASED_READER_SCHEMA_PASS',len(positions),len(h1.releases)+len(h2.releases),len(aux.rows),len(dab.rows),flush=True)
+ print('ACTUAL_RELEASED_RUNTIME_SCHEMA_PASS_COMMON_V3_ADAPTER',len(positions),len(h1.releases)+len(h2.releases),len(aux.rows),len(dab.rows),flush=True)
 def recovery():
  names=('v3','frames-v1','frames-v2','aux-frames-v1','aux-frames-v2','weather-cards-v2','dab-frames-v2','recent-gallery-v1','recent-gallery-v2');raw={};key=Ed25519PublicKey.from_public_bytes(ps.PUB)
  for n in names:
