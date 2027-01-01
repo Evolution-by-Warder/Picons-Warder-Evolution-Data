@@ -1,0 +1,44 @@
+{
+  "format": "warder-piconhub-night-runtime-plan-v1",
+  "version": "0.1.97",
+  "generation": 18,
+  "prior_head": "2342c6e5faef4c50383a12e4fb102ea3e1edb424",
+  "prior_manifest_sha256": "885a263e89d302be6eabef7a67a02f5fa6b3ffb78f62d5845a65a703c00cd342",
+  "prior_signature_sha256": "b2fe24b965fb631af381d27f2820c4254e13d2ad273e4561a742525cef9710b7",
+  "sealed_release_id": 506248169,
+  "sealed_manifest_sha256": "6b8611148c2c7ef3d75569176d91322f4fec9af12578bf5568712e00958289d0",
+  "sealed_manifest_sig_sha256": "e159eff4b28c64367276d0be34c72fbd873aaa96211fbed9e1bddeb5ac0442a5",
+  "sealed_capsule_sha256": "30325f7751a7379e927e828629cf4d4553380aaf5465534f1d1ea71e774afa15",
+  "records": {
+    "warder_gui.py": {
+      "sha256": "06d82a4dbdb75584e8fff11f70ef662f2c44dc38f9272bb33c6752d2205b0235",
+      "size": 20133
+    },
+    "warder_gallery_v2.py": {
+      "sha256": "8150b45b9c58f4e87fb60705ed7f6db253df4f6bd86d1807785d1c5afcb014d9",
+      "size": 7469
+    },
+    "build.json": {
+      "sha256": "1345cca8c6472406b2ad7be003e2cfd4bb6f0c75fa365770dbca2d70b382b00c",
+      "size": 45
+    },
+    "version.txt": {
+      "sha256": "b46db8e4b76ea69e9380102cb9ce6b0dbb903c0c8d926b8a4063687d82fc074c",
+      "size": 7
+    },
+    "data/release-notes.json": {
+      "sha256": "67fa590afaf8d9212f323d475c872a33f021908a8c63fac0c381e1eca877d72e",
+      "size": 3096
+    }
+  },
+  "raws": {
+    "warder_gui.py": {
+      "sha256": "dc631746d45ef573d3705da37c28b4107cb4a324c02a3d5deafa72d3afabdd45",
+      "size": 60701
+    },
+    "warder_gallery_v2.py": {
+      "sha256": "4f00e1385d62b77591fa5a4d6ff804135546d0a0ae1e401be9170eab60a01773",
+      "size": 18573
+    }
+  }
+}

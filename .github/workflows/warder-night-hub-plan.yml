@@ -1,0 +1,36 @@
+name: Warder – stage exact Hub gallery runtime manifest
+on:
+  push:
+    branches: [work/night-catalogue-assembly-20270101]
+    paths:
+      - tools/night-generation/hub_runtime_plan.py
+      - tools/night-generation/hub-runtime-input.json
+      - .github/workflows/warder-night-hub-plan.yml
+permissions:
+  contents: read
+jobs:
+  plan:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    permissions:
+      contents: write # draft read access; script performs GET only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
+      - name: Construct reviewed unsigned Hub runtime manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/night-generation/hub_runtime_plan.py --output "$RUNNER_TEMP/warder-hub-plan"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: warder-hub-runtime-plan
+          path: ${{ runner.temp }}/warder-hub-plan/
+          retention-days: 7
+          if-no-files-found: error
