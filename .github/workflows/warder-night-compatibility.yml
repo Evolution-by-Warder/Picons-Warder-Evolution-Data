@@ -1,0 +1,38 @@
+name: Warder – verify receiver compatibility and forward recovery
+on:
+  push:
+    branches: [work/night-catalogue-assembly-20270101]
+    paths:
+      - tools/night-generation/split_compatibility.py
+      - .github/workflows/warder-night-compatibility.yml
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: warder-night-receiver-compatibility
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned verification prerequisites
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
+      - name: Test actual released parser schemas and exact recovery documents
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/night-generation/split_compatibility.py "$RUNNER_TEMP/warder-final"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: warder-night-compatible-manifests
+          path: ${{ runner.temp }}/warder-final/
+          retention-days: 7
+          if-no-files-found: error
