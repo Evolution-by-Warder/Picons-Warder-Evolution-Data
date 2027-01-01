@@ -136,7 +136,7 @@ def main():
   # The reviewed generator commit must retain exactly the same signed baseline data.
   for n,k in [('v3.json','baseline_v3_sha256'),('v3.json.sig','baseline_v3_sig_sha256')]:
    b=subprocess.check_output(['git','show',marker['reviewed_source']+':catalogue/'+n]);need(sha(b)==scope[k],'Generator source moved catalogue baseline')
-  for name in ('render.py','prepare_source.py','produce_style.py'):
+  for name in ('render.py','prepare_source.py','produce_style.py','active_source_alias_rebind.py','mbc-masr-comedy-20270101.json'):
    shutil.copyfile(HERE/name,root/name if name=='render.py' else root/'release'/name)
   shutil.copyfile(HERE/'delta_layer.py',root/'recipe'/'delta_layer.py')
   # Renderer receives no GitHub token. Only this stage process uploads exact verified artifacts.

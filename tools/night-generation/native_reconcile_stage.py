@@ -9,6 +9,11 @@ import numpy as np
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from public_stage import (input_files,api,need,sha,fh,J,read_json,PUB,API,REPO,RID,target,upload)
 from prepare_source import read,RAW,RELEASES,REF
+from active_source_alias_rebind import apply_native as _apply_active_mbc_native
+def _mbc_native_rebind(raw,selector,resolution):
+ data=Path(__file__).with_name('mbc-masr-comedy-20270101.json').read_bytes()
+ need(sha(data)=='a160f02cd95bc862ba813fa76f226a66d26edf0e129338f5b0ccf288a4fd48d3','canonical MBC source ledger')
+ return _apply_active_mbc_native(raw,selector,resolution,read_json(data))
 SIZES=('50x30','400x240');FAMILIES=('transparent','black','white');MARKER='.warder-night-native-reconcile/approve.json'
 def gate(m,path,expected_path=MARKER,expected_format='warder-night-native-reconcile-owner-v1'):
  e=read_json(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes());h=os.environ['GITHUB_SHA'];need(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REPOSITORY_ID')==str(RID) and os.environ.get('GITHUB_REF')=='refs/heads/main' and os.environ.get('GITHUB_ACTOR_ID')=='44697180' and os.environ.get('GITHUB_EVENT_NAME')=='push' and e['repository']['id']==RID and e['repository']['private'] is False and e['sender']['id']==44697180 and e['after']==h and not e['forced'] and not e['deleted'],'Owner marker event')
@@ -47,7 +52,7 @@ def produce(v,scope,root,res,family,out,source=read_rows,selected=None,fallback=
  if selected:groups={k:groups[k] for k in selected};old={k:old[k] for k in selected}
  dab=set(v['dab']['transparent']['files']);removed={(x['selector'],x['ref']) for x in scope['dab_duplicate_refs']};out.mkdir(parents=True,exist_ok=True);rows=[];indexes={};source_counts={};prior_counts={};separated=[];fallback_50=[];held_native=[];native_ref_differences=[]
  for sel,refs in sorted(groups.items()):
-  raw=source(v,refs,size);prev=raw if family=='transparent' else source(v,old[sel],size);prior_counts[sel]=len(prev)
+  raw=source(v,refs,size);prev=raw if family=='transparent' else source(v,old[sel],size);raw=_mbc_native_rebind(raw,sel,res);prior_counts[sel]=len(prev)
   exact_source=set(raw);desired=set(prev);missing=sorted(desired-exact_source);extra=sorted(exact_source-desired)
   if missing or extra:native_ref_differences.append({'selector':sel,'prior_style_only':missing,'transparent_only':extra})
   # Keep the prior native family reference keys. New 220 artwork is usable at
