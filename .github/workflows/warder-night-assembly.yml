@@ -1,0 +1,40 @@
+name: Warder – assemble completed collection (no activation)
+on:
+  push:
+    branches: [work/night-catalogue-assembly-20270101]
+    paths:
+      - tools/night-generation/assemble.py
+      - tools/night-generation/assembly-input.json
+      - .github/workflows/warder-night-assembly.yml
+permissions:
+  contents: read
+concurrency:
+  group: warder-night-catalogue-assembly
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.repository_id == '1488233238' && !github.event.repository.private && github.actor_id == '44697180' && github.event.sender.id == 44697180
+    permissions:
+      contents: write # Draft visibility requires push access. Entrypoint performs GET only.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned assembler prerequisites
+        run: |
+          python3 -m venv "$RUNNER_TEMP/warder-venv"
+          "$RUNNER_TEMP/warder-venv/bin/python" -m pip install --disable-pip-version-check Pillow==13.0.0 numpy==2.3.5 cryptography==46.0.5 scipy==1.17.0
+      - name: Assemble exact verified package and gallery inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/warder-venv/bin/python" -EsB tools/night-generation/assemble.py --output "$RUNNER_TEMP/warder-assembly"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: warder-night-assembly
+          path: ${{ runner.temp }}/warder-assembly/assembly.json
+          retention-days: 7
+          if-no-files-found: error
