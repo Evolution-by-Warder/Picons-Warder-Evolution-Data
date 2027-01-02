@@ -15,6 +15,14 @@ def _mbc_native_rebind(raw,selector,resolution):
  need(sha(data)=='a160f02cd95bc862ba813fa76f226a66d26edf0e129338f5b0ccf288a4fd48d3','canonical MBC source ledger')
  return _apply_active_mbc_native(raw,selector,resolution,read_json(data))
 from active_source_additions import native as _sabhah_native
+import active_german_rebind as _german
+def _german_native(sel,res,family,scope,raw,prev,base):
+ b=Path(__file__).with_name('german-source-ledger.json').read_bytes()
+ need(sha(b)=='d62f6225d8fd49016e88e0ff6b3ae85db13dd2f9e7396a7d8961c1673088a8b0','canonical German native ledger')
+ ledger=read_json(b)
+ need(ledger['master_manifest_sha256']==scope['master_manifest_sha256'],'German locked master ledger')
+ return _german.native(sel,res,family,ledger,raw,prev,base)
+
 def _sabhah_native_additions(sel,res,family,scope,raw,prev):
  data=Path(__file__).with_name('sabhah-20270101.json').read_bytes()
  need(sha(data)=='443651059604056dba7e816c4709c32b7e2fe8490da4c80d82aef211eace2338','canonical Sabhah source ledger')
@@ -59,6 +67,9 @@ def produce(v,scope,root,res,family,out,source=read_rows,selected=None,fallback=
  for sel,refs in sorted(groups.items()):
   raw=source(v,refs,size);prev=raw if family=='transparent' else source(v,old[sel],size);raw=_mbc_native_rebind(raw,sel,res);prior_counts[sel]=len(prev)
   additions=_sabhah_native_additions(sel,res,family,scope,raw,prev)
+  german=_german_native(sel,res,family,scope,raw,prev,base)
+  need(not set(german)&set(additions),'German/Sabhah native disjoint')
+  additions.update(german)
   exact_source=set(raw);desired=set(prev);missing=sorted(desired-exact_source);extra=sorted(exact_source-desired)
   if missing or extra:native_ref_differences.append({'selector':sel,'prior_style_only':missing,'transparent_only':extra})
   # Keep the prior native family reference keys. New 220 artwork is usable at

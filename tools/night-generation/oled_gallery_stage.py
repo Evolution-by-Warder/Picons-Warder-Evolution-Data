@@ -12,7 +12,7 @@ from prepare_source import RAW
 HERE=Path(__file__).resolve().parent
 GALLERY_SHA='ed08bf2383e1dfb05286063bb27f5e603ee13e88b9d1eaebfd29ad953d650471'
 def prepare(w,root,scope):
- for name in ('render.py','prepare_source.py','produce_style.py','produce_oled.py','active_source_alias_rebind.py','mbc-masr-comedy-20270101.json','active_source_additions.py','sabhah-20270101.json'):
+ for name in ('render.py','prepare_source.py','produce_style.py','produce_oled.py','active_source_alias_rebind.py','mbc-masr-comedy-20270101.json','active_source_additions.py','sabhah-20270101.json','active_german_rebind.py','german-source-ledger.json'):
   shutil.copyfile(HERE/name,root/name if name=='render.py' else root/'release'/name)
  shutil.copyfile(HERE/'delta_layer.py',root/'recipe'/'delta_layer.py')
  env=os.environ.copy();env.pop('GH_TOKEN',None);env.pop('GITHUB_TOKEN',None)

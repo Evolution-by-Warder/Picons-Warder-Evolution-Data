@@ -51,9 +51,18 @@ _sabhah_raw=Path(__file__).with_name('sabhah-20270101.json').read_bytes()
 need(R.sha(_sabhah_raw)=='443651059604056dba7e816c4709c32b7e2fe8490da4c80d82aef211eace2338','canonical Sabhah source ledger')
 groups,mem,_sabhah_replay=_apply_sabhah_additions(groups,mem,json.loads(_sabhah_raw),_mbc_replay,R.R)
 print('WARDER_ACTIVE_SOURCE_ADDITIONS',R.sha(J(_sabhah_replay)),flush=True)
+# Exact owner-approved German station art after immutable membership checks.
+import active_german_rebind as _german
+_german_raw=Path(__file__).with_name('german-source-ledger.json').read_bytes()
+need(R.sha(_german_raw)=='d62f6225d8fd49016e88e0ff6b3ae85db13dd2f9e7396a7d8961c1673088a8b0','canonical German source ledger')
+_german_ledger=json.loads(_german_raw)
+groups,mem,_german_replay=_german.apply(groups,mem,_german_ledger,_sabhah_replay,R.R)
+print('WARDER_ACTIVE_GERMAN_REBIND',R.sha(J(_german_replay)),flush=True)
 STYLES=tuple(scope['styles'])
 
 def png_for(g,style,base,z):
+ station=_german.bysource(g,_german_ledger)
+ if station is not None:return _german.build(station,'220x132',style,base,_german_ledger)
  rawbytes=(R.R/(g['source']+'.png')).read_bytes();assert R.sha(rawbytes)==g['source']
  raw=Image.open(io.BytesIO(rawbytes)).convert('RGBA');assert raw.size==(220,132)
  if style=='transparent':return rawbytes
